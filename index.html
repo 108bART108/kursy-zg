@@ -376,7 +376,7 @@ input,textarea,select{font-family:inherit;}
 .loading-wrap{display:flex;align-items:center;justify-content:center;min-height:60vh;color:var(--ink-soft);font-size:0.9rem;}
 
 /* ---------- Wyzwanie 30 dni medytacji ---------- */
-.med-tabs{display:flex;gap:8px;padding:10px 16px 0}
+.med-tabs{display:flex;gap:8px;padding:10px 16px 8px;position:sticky;top:var(--topbar-h,64px);z-index:19;background:rgba(255,255,255,.96);backdrop-filter:blur(8px)}
 .med-tab{flex:1;border:1.5px solid var(--line);background:#fff;color:var(--indigo-deep);border-radius:12px;padding:10px 6px;font-weight:700;font-size:.9rem;position:relative}
 .med-tab.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
 .med-wrap{padding:16px}
@@ -441,6 +441,7 @@ input,textarea,select{font-family:inherit;}
 .jz-pts{font-size:.82rem;color:var(--ink-soft)}.jz-pts b{color:#a8323a;font-size:.95rem}.jz-pts small{opacity:.8}
 .jz-rew img{width:96px;height:auto;border-radius:8px;object-fit:cover}
 .film-pop{max-width:400px;width:calc(100% - 28px);max-height:92vh;overflow:auto;text-align:center}
+.film-pop{position:relative}.film-x{position:absolute;top:8px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.07);font-size:1rem;color:#4a4234;cursor:pointer}
 .film-tag{font-size:.68rem;letter-spacing:.1em;font-weight:700;color:#3f7a4a;margin-bottom:4px}
 .film-vid{width:100%;border-radius:12px;background:#000;margin:8px 0 6px;display:block;aspect-ratio:16/9}
 .film-txt{font-size:.92rem;line-height:1.5;margin:8px 4px 14px;color:#4a4234}
@@ -698,6 +699,7 @@ function render(){
   if(state.toastMsg) html += `<div class="toast">${escapeHtml(state.toastMsg)}</div>`;
 
   app.innerHTML = html;
+  { const tb = app.querySelector('.topbar'); if(tb) document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight+'px'); }
   attachEvents();
   attachMedEvents();
 }
@@ -1304,12 +1306,11 @@ function renderJerzyRewardCard(u){
 }
 function renderFilmPopup(){
   const f = state.filmPopup;
-  if(f === 1) return `<div class="modal-overlay" id="filmOv" style="align-items:center;justify-content:center;"><div class="karma-card film-pop">
+  if(f === 1) return `<div class="modal-overlay" id="filmOv" style="align-items:center;justify-content:center;"><div class="karma-card film-pop"><button class="film-x" data-filmclose aria-label="Zamknij">✕</button>
     <div class="film-tag">📩 POWIADOMIENIE OD MISIA</div>
     <div class="karma-title" style="font-size:1.35rem">Zaginął ważny list!</div>
     <video id="filmVid" class="film-vid" src="${JERZY_FILM1}" poster="${JERZY_POSTER1}" controls playsinline preload="none"></video>
-    <p class="film-txt">Jerzy Jeż przywiezie go <b>31 grudnia</b>, ale jego stare auto jedzie tylko na <b>karma punkty</b>. Medytuj codziennie i zasilaj je razem z całą sangą! 🌈</p>
-    <div class="med-row"><button class="btn btn-gold" style="flex:1;padding:12px" data-filmclose>Zasilam auto Jerzego!</button></div></div></div>`;
+    <p class="film-txt" style="margin-bottom:6px">Jerzy Jeż przywiezie go <b>31 grudnia</b>, ale jego stare auto jedzie tylko na <b>karma punkty</b>. Medytuj codziennie i zasilaj je razem z całą sangą! 🌈</p></div></div>`;
   if(f === 2) return `<div class="modal-overlay" id="filmOv" style="align-items:center;justify-content:center;"><div class="karma-card film-pop">
     <div class="film-tag">🎁 NAGRODA ZA CODZIENNĄ MEDYTACJĘ</div>
     <div class="karma-title" style="font-size:1.35rem">Jerzy dojechał z listem!</div>
@@ -1334,7 +1335,7 @@ function renderMedTeaser(){
 function renderMedTabs(){
   return `<div class="med-tabs">
     <button class="med-tab ${state.tab!=='med'?'on':''}" data-medtab="kursy">Kursy</button>
-    <button class="med-tab ${state.tab==='med'?'on':''}" data-medtab="med">🌈 Wyzwanie ${MED_DAYS} dni</button>
+    <button class="med-tab ${state.tab==='med'?'on':''}" data-medtab="med">🌈 Wyzwanie</button>
   </div>`;
 }
 function renderMed(){
