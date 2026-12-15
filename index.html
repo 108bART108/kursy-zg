@@ -430,6 +430,14 @@ input,textarea,select{font-family:inherit;}
 .rk{list-style:none;margin:4px 0 0;padding:0}.rk li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;font-size:.9rem}
 .rk li.me{background:var(--bg-alt)}.rk .pos{width:28px;text-align:center}.rk b{flex:1;font-weight:600}.rk .dt{font-size:.75rem;color:var(--ink-soft)}
 .badge-pop .bm.sq{width:250px;max-width:80%;border-radius:10px;margin-top:0}
+.wig-card{margin:12px 16px 0;background:linear-gradient(180deg,#fff,#fbf4ef);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px}
+.wig-h{font:600 1.02rem 'Fraunces',serif;color:#8a2a2a}.wig-sub{font-size:.82rem;line-height:1.4;color:var(--ink-soft);margin:4px 0 8px}
+.wig-p{margin:8px 0}.wig-n{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:#3f7a4a}
+.wig-l{list-style:none;margin:2px 0 0;padding:0}.wig-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed #eadfd2;font-size:.92rem}
+.wig-t{flex:1;overflow-wrap:anywhere}.wig-i{border:0;background:transparent;font-size:1rem;padding:4px 7px;cursor:pointer;opacity:.75}
+.wig-empty{font-size:.88rem;color:var(--ink-soft);margin:8px 0}
+.wig-add{display:flex;gap:8px;margin-top:10px}.wig-in{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:.92rem;background:#fff}
+.wig-b{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 12px;font-weight:700;font-size:.85rem;cursor:pointer}.wig-b.ok{background:#3f7a4a;color:#fff;border-color:#3f7a4a}
 .jz-card{margin:12px 16px 0;background:linear-gradient(180deg,#fff,#f3f7ee);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px}
 .med-wrap .jz-card{margin:0 0 12px}
 .jz-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.jz-h{font:600 1.02rem 'Fraunces',serif;color:var(--indigo-deep)}
@@ -626,10 +634,10 @@ function attemptLogin(name, password, remember){
   if(remember){ saveLogin(state.name, password); } else { clearSavedLogin(); }
   render();
   loadAll();
-  medListen();
+  medListen(); wigListen();
 }
 function logout(){
-  medStop();
+  medStop(); wigStop();
   state = { ...state, loggedIn:false, name:'', isAdmin:false, tab:'kursy', selectedCourseId:null, modal:null };
   render();
 }
@@ -683,7 +691,7 @@ function render(){
   if(state.tab === 'med'){
     html += '<div class="med-wrap">' + renderMed() + '</div>';
   } else {
-    if(!state.selectedCourseId) html += renderMedTeaser();
+    if(!state.selectedCourseId) html += renderMedTeaser() + renderWig();
     html += '<div class="content">';
     html += state.selectedCourseId ? renderCourseDetail() : renderCourseList();
     html += '</div>';
@@ -1183,6 +1191,75 @@ function medAgo(t){
   return Math.round(h/24) + ' d. temu';
 }
 
+
+/* ============== KOLACJA WIGILIJNA — lista "co przyniosę" ============== */
+function wigRef(){ return doc(db, 'kursZG', 'wigilia'); }
+let wigUnsub = null;
+function wigTyping(){ const a = document.activeElement; return !!(a && a.classList && a.classList.contains('wig-in')); }
+function wigListen(){
+  if(wigUnsub) return;
+  try{
+    wigUnsub = onSnapshot(wigRef(), snap => {
+      const d = snap.exists() ? snap.data() : {};
+      state.wig = d.items || {};
+      if(state.loggedIn && !state.loading && state.tab!=='med' && !state.selectedCourseId && !state.modal && !state.catDialog && !state.medPopup && !state.filmPopup && !wigTyping()) render();
+    }, () => {});
+  }catch(e){}
+}
+function wigStop(){ if(wigUnsub){ try{ wigUnsub(); }catch(e){} } wigUnsub = null; }
+function wigActive(){ return new Date() < new Date(2026, 11, 27); }
+function renderWig(){
+  if(!wigActive()) return '';
+  const me = medKey(state.name);
+  const items = Object.entries(state.wig || {}).map(([id,x])=>({id, ...x})).sort((a,b)=>(a.t||0)-(b.t||0));
+  const groups = {};
+  items.forEach(x=>{ (groups[x.n] = groups[x.n] || {name:x.name, n:x.n, list:[]}).list.push(x); });
+  const people = Object.values(groups).sort((a,b)=> (a.n===me ? -1 : b.n===me ? 1 : (a.name||'').localeCompare(b.name||'', 'pl')));
+  const rows = x => {
+    const mine = x.n === me;
+    if(state.wigEdit === x.id) return `<li class="wig-row"><input class="wig-in" data-wigedit-in="${x.id}" maxlength="120" value="${escapeHtml(x.text)}"><button class="wig-b ok" data-wigsave="${x.id}">Zapisz</button><button class="wig-b" data-wigcancel>✕</button></li>`;
+    return `<li class="wig-row"><span class="wig-t">${escapeHtml(x.text)}</span>${mine ? `<button class="wig-i" data-wigedit="${x.id}" aria-label="Edytuj">✎</button>` : ''}${(mine || state.isAdmin) ? `<button class="wig-i" data-wigdel="${x.id}" aria-label="Usuń">🗑</button>` : ''}</li>`;
+  };
+  const list = people.length ? people.map(p=>`<div class="wig-p"><div class="wig-n">${p.n===me ? 'Ty' : escapeHtml(p.name || '?')}</div><ul class="wig-l">${p.list.map(rows).join('')}</ul></div>`).join('') : `<p class="wig-empty">Nikt jeszcze się nie wpisał. Bądź pierwszy/a! 🎄</p>`;
+  return `<div class="wig-card"><div class="wig-h">🎄 Kolacja wigilijna: co przyniesiesz?</div>
+    <div class="wig-sub">${items.length ? `${items.length} ${items.length===1?'pozycja':(items.length%10>=2&&items.length%10<=4&&(items.length%100<12||items.length%100>14)?'pozycje':'pozycji')} od ${people.length} ${people.length===1?'osoby':'osób'}.` : ''} Wpisz potrawę lub rzecz, którą przyniesiesz. Możesz dodać kilka i je poprawiać.</div>
+    ${list}
+    <div class="wig-add"><input class="wig-in" id="wigNew" maxlength="120" placeholder="np. barszcz czerwony, 2 l"><button class="wig-b ok" data-wigadd>Dodaj</button></div></div>`;
+}
+async function wigAdd(){
+  const inp = document.getElementById('wigNew'); const text = (inp && inp.value || '').trim();
+  if(!text) return;
+  const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  const item = { n: medKey(state.name), name: state.name, text, t: Date.now() };
+  state.wig = { ...(state.wig||{}), [id]: item };
+  if(document.activeElement) document.activeElement.blur(); render();
+  try{ await setDoc(wigRef(), { items: { [id]: item } }, { merge: true }); }
+  catch(e){ showToast('Nie udało się zapisać. Spróbuj ponownie.'); }
+}
+async function wigSave(id){
+  const inp = document.querySelector('[data-wigedit-in="'+id+'"]'); const text = (inp && inp.value || '').trim();
+  if(!text){ return; }
+  state.wig = { ...state.wig, [id]: { ...state.wig[id], text } }; state.wigEdit = null;
+  if(document.activeElement) document.activeElement.blur(); render();
+  try{ await updateDoc(wigRef(), { ['items.'+id+'.text']: text }); }
+  catch(e){ showToast('Nie udało się zapisać. Spróbuj ponownie.'); }
+}
+async function wigDel(id){
+  if(!confirm('Usunąć tę pozycję z listy?')) return;
+  const w = { ...state.wig }; delete w[id]; state.wig = w; render();
+  try{ await updateDoc(wigRef(), { ['items.'+id]: deleteField() }); }
+  catch(e){ showToast('Nie udało się usunąć. Spróbuj ponownie.'); }
+}
+function attachWigEvents(){
+  document.querySelectorAll('[data-wigadd]').forEach(b=>b.addEventListener('click', wigAdd));
+  const n = document.getElementById('wigNew'); if(n) n.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); wigAdd(); } });
+  document.querySelectorAll('[data-wigedit]').forEach(b=>b.addEventListener('click', ()=>{ state.wigEdit = b.dataset.wigedit; render(); const i = document.querySelector('[data-wigedit-in]'); if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }));
+  document.querySelectorAll('[data-wigsave]').forEach(b=>b.addEventListener('click', ()=>wigSave(b.dataset.wigsave)));
+  document.querySelectorAll('[data-wigedit-in]').forEach(i=>i.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); wigSave(i.dataset.wigeditIn); } }));
+  document.querySelectorAll('[data-wigcancel]').forEach(b=>b.addEventListener('click', ()=>{ state.wigEdit = null; render(); }));
+  document.querySelectorAll('[data-wigdel]').forEach(b=>b.addEventListener('click', ()=>wigDel(b.dataset.wigdel)));
+}
+
 function medListen(){
   if(medUnsub) return;
   try{
@@ -1429,6 +1506,7 @@ function renderMedPopup(){
     <div class="med-row"><button class="btn btn-ghost" style="flex:1;padding:11px" data-medcopy>Kopiuj</button><button class="btn btn-gold" style="flex:1;padding:11px" data-medclose>Zamknij</button></div></div></div>`;
 }
 function attachMedEvents(){
+  attachWigEvents();
   document.querySelectorAll('[data-medtab]').forEach(b=>b.addEventListener('click', ()=>{ state.tab = b.dataset.medtab; render(); }));
   document.querySelectorAll('[data-medbadge]').forEach(b=>b.addEventListener('click', ()=>{ state.medPopup = {day:null, fresh:false, badge:+b.dataset.medbadge||1}; render(); }));
   document.querySelectorAll('[data-medstart]').forEach(b=>b.addEventListener('click', medStart));
